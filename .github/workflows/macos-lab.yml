@@ -261,9 +261,14 @@ jobs:
           [ -n "$CLANG_SRC" ] || { echo "no conda clang binary found" >&2; ls "$CONDA_PREFIX/bin" >&2; exit 1; }
           ln -sf "$CLANG_SRC" "$LLVM_PREFIX/bin/clang"
 
-          for name in llvm-as llvm-dis llvm-nm llvm-objcopy llvm-objdump llvm-ar llvm-ranlib llvm-rc llvm-lib llvm-strip llvm-size llvm-readobj llvm-symbolizer llvm-otool llvm-lipo llvm-dwarfdump llvm-mc llvm-link llvm-tblgen llvm-cxxfilt llvm-cov llvm-profdata; do
-            link_llvm_tool "$name" "$LLVM_PREFIX/bin" || true
-            link_llvm_tool "$name" "$TOOLBIN" || true
+          # Link every llvm-* tool, stripping conda's -23 suffix. Later build stages use
+          # tools beyond the UEFI set (for example llvm-readelf when patching the payload).
+          for f in "$CONDA_PREFIX/bin/"llvm-*; do
+            [ -x "$f" ] || continue
+            tool_name="$(basename "$f")"
+            tool_name="${tool_name%-23}"
+            ln -sf "$f" "$LLVM_PREFIX/bin/$tool_name"
+            ln -sf "$f" "$TOOLBIN/$tool_name"
           done
           for name in lld lld-link ld.lld ld64.lld wasm-ld; do
             if [ -x "$CONDA_PREFIX/bin/$name" ]; then
@@ -335,7 +340,7 @@ jobs:
                    mformat mcopy ipsw unifdef zstd bison flex glslangValidator; do
             command -v "$t" >/dev/null || { echo "missing tool: $t"; ok=0; }
           done
-          for t in llvm-as llvm-nm llvm-objcopy llvm-objdump llvm-ar llvm-rc llvm-lib; do
+          for t in llvm-as llvm-nm llvm-objcopy llvm-objdump llvm-ar llvm-rc llvm-lib llvm-readelf llvm-size llvm-mc; do
             command -v "$t" >/dev/null || { echo "missing LLVM tool on PATH: $t"; ok=0; }
           done
           for t in clang llvm-lib llvm-rc llvm-nm llvm-objcopy lld-link; do
